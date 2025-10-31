@@ -1,0 +1,125 @@
+import React, { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Sparkles, Lightbulb, ArrowRight, Loader2, Brain, Heart } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+
+const cognitiveDistortions = [
+  { name: "All-or-Nothing", description: "Seeing things in black and white", example: "I must be perfect or I'm a failure" },
+  { name: "Overgeneralization", description: "One event defines everything", example: "This always happens to me" },
+  { name: "Mental Filter", description: "Focusing only on negatives", example: "Everything went wrong today" },
+  { name: "Catastrophizing", description: "Expecting the worst", example: "This will be a disaster" },
+  { name: "Mind Reading", description: "Assuming others' thoughts", example: "They think I'm incompetent" },
+  { name: "Should Statements", description: "Rigid expectations", example: "I should be better at this" },
+];
+
+export default function ReframePage() {
+  const [thought, setThought] = useState("");
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysis, setAnalysis] = useState(null);
+
+  const handleReframe = async () => {
+    if (!thought.trim()) return;
+    setIsAnalyzing(true);
+    setAnalysis(null);
+
+    try {
+      const reframePrompt = `You are a CBT therapist helping someone reframe negative thoughts. Analyze this thought and provide a therapeutic response.
+
+Thought: "${thought}"
+
+Provide your response in this exact JSON format (no markdown, just valid JSON):
+{
+  "distortions": ["list of cognitive distortions identified"],
+  "evidence_for": "Evidence that supports this thought",
+  "evidence_against": "Evidence that contradicts this thought",
+  "alternative_thought": "A more balanced, realistic way to think about this",
+  "action_steps": ["2-3 concrete actions the person can take"],
+  "compassionate_note": "A warm, supportive message"
+}
+
+Be specific, actionable, and empathetic.`;
+
+      const result = await fetch("/api/reframe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: reframePrompt }),
+      }).then((res) => res.json());
+
+      setAnalysis(result);
+    } catch (error) {
+      console.error("Error reframing thought:", error);
+      setAnalysis({
+        error: true,
+        message: "I'm having trouble processing that right now. Please try again in a moment.",
+      });
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const handleKeyPress = (e) => {
+    if (e.key === "Enter" && e.ctrlKey) handleReframe();
+  };
+
+  return (
+    <div className="min-h-screen px-4 py-6 md:px-8 md:py-8">
+      <div className="max-w-5xl mx-auto">
+        <div className="text-center mb-8">
+          <div className="flex items-center justify-center gap-2 mb-4">
+            <Brain className="w-8 h-8 text-pink-600" />
+            <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-pink-600 to-rose-600 bg-clip-text text-transparent">
+              Thought Reframing
+            </h1>
+          </div>
+          <p className="text-gray-600 max-w-2xl mx-auto">
+            Transform negative thought patterns using evidence-based CBT techniques. 
+            Learn to identify cognitive distortions and develop healthier perspectives.
+          </p>
+        </div>
+
+        <div className="grid lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6">
+            <Card className="bg-white/80 backdrop-blur-sm border-pink-100 shadow-xl">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-pink-600" />
+                  What's troubling you?
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Textarea
+                  value={thought}
+                  onChange={(e) => setThought(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  placeholder="Write the negative thought or belief you want to reframe...&#10;&#10;Example: 'I'm terrible at my job and everyone knows it.'"
+                  className="min-h-[150px] bg-white text-base"
+                  disabled={isAnalyzing}
+                />
+                <div className="flex justify-between items-center">
+                  <p className="text-xs text-gray-500">Press Ctrl+Enter to analyze</p>
+                  <Button
+                    onClick={handleReframe}
+                    disabled={!thought.trim() || isAnalyzing}
+                  >
+                    {isAnalyzing ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Analyzing...
+                      </>
+                    ) : (
+                      <>
+                        Reframe <ArrowRight className="ml-2 w-4 h-4" />
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

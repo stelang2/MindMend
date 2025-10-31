@@ -1,0 +1,104 @@
+import React, { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import MoodChart from "../components/progress/MoodChart";
+import MoodLogForm from "../components/progress/MoodLogForm";
+import InsightsCard from "../components/progress/InsightsCard";
+
+export default function ProgressPage() {
+  const [showForm, setShowForm] = useState(false);
+  const queryClient = useQueryClient();
+
+  const { data: moodLogs = [], isLoading } = useQuery({
+    queryKey: ["moodLogs"],
+    queryFn: async () => {
+      // Replace with your own data fetching logic
+      const response = await fetch("/api/moodLogs");
+      return response.json();
+    },
+  });
+
+  const createMoodLogMutation = useMutation({
+    mutationFn: async (data) => {
+      // Replace with your own create logic
+      const response = await fetch("/api/moodLogs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["moodLogs"] });
+      queryClient.invalidateQueries({ queryKey: ["recentMoods"] });
+      setShowForm(false);
+    },
+  });
+
+  const handleSubmit = (data) => {
+    const moodScores = {
+      very_low: 1,
+      low: 2,
+      neutral: 3,
+      good: 4,
+      very_good: 5,
+    };
+
+    createMoodLogMutation.mutate({
+      ...data,
+      mood_score: moodScores[data.mood],
+    });
+  };
+
+  return (
+    <div className="min-h-screen px-4 py-6 md:px-8 md:py-8">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
+              Your Progress
+            </h1>
+            <p className="text-gray-600 mt-2">
+              Track your emotional journey over time
+            </p>
+          </div>
+          <Button
+            onClick={() => setShowForm(true)}
+            className="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700"
+            size="lg"
+          >
+            <Plus className="w-5 h-5 mr-2" />
+            Log Mood
+          </Button>
+        </div>
+
+        <AnimatePresence>
+          {showForm && (
+            <MoodLogForm
+              onSubmit={handleSubmit}
+              onCancel={() => setShowForm(false)}
+              isSubmitting={createMoodLogMutation.isPending}
+            />
+          )}
+        </AnimatePresence>
+
+        {isLoading ? (
+          <div className="text-center py-12">
+            <div className="inline-block w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : moodLogs.length === 0 ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-center py-12"
+          >
+            <Card className="bg-white/80 backdrop-blur-sm border-emerald-100 shadow-xl max-w-md mx-auto">
+              <CardContent className="p-8">
+                <div className="w-24 h-24 bg-gradient-to-br from-emerald-100 to-teal-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Plus className="w-12 h-12 text-emerald-600" />
+                </div>
+                <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                  Start Tracking

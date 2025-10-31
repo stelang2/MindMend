@@ -1,0 +1,225 @@
+import React, { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { MessageCircle, BookOpen, Wind, Sparkles, Heart, Brain } from "lucide-react";
+import { motion } from "framer-motion";
+import { format } from "date-fns";
+
+export default function HomePage() {
+  const [greeting, setGreeting] = useState("");
+  const [user, setUser] = useState<{ full_name?: string } | null>(null);
+
+  useEffect(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) setGreeting("Good morning");
+    else if (hour < 18) setGreeting("Good afternoon");
+    else setGreeting("Good evening");
+    setUser({ full_name: "Guest User" });
+  }, []);
+
+  const { data: recentSessions = [] } = useQuery({
+    queryKey: ["recentSessions"],
+    queryFn: async () => {
+      return [
+        {
+          id: 1,
+          title: "Mindful Reflection",
+          created_date: new Date().toISOString(),
+          mood_after: "relaxed",
+        },
+        {
+          id: 2,
+          title: "Stress Relief Chat",
+          created_date: new Date().toISOString(),
+          mood_after: "calm",
+        },
+      ];
+    },
+  });
+
+  const { data: recentMoods = [] } = useQuery({
+    queryKey: ["recentMoods"],
+    queryFn: async () => {
+      return [
+        { mood_score: 4 },
+        { mood_score: 5 },
+        { mood_score: 3 },
+        { mood_score: 4 },
+      ];
+    },
+  });
+
+  const { data: journalEntries = [] } = useQuery({
+    queryKey: ["recentJournal"],
+    queryFn: async () => {
+      return [
+        { id: 1, title: "Gratitude Log" },
+        { id: 2, title: "Reflections on Progress" },
+      ];
+    },
+  });
+
+  const quickActions = [
+    {
+      title: "Start Chat",
+      description: "Talk with your AI therapist",
+      icon: MessageCircle,
+      page: "Chat",
+      gradient: "from-indigo-500 to-purple-600",
+    },
+    {
+      title: "Reflect & Journal",
+      description: "Track mood and thoughts",
+      icon: BookOpen,
+      page: "Reflect",
+      gradient: "from-purple-500 to-pink-600",
+    },
+    {
+      title: "Reframe Thoughts",
+      description: "Transform negative patterns",
+      icon: Sparkles,
+      page: "Reframe",
+      gradient: "from-pink-500 to-rose-600",
+    },
+    {
+      title: "Breathing Exercise",
+      description: "Calm your mind",
+      icon: Wind,
+      page: "Breathe",
+      gradient: "from-blue-500 to-cyan-600",
+    },
+  ];
+
+  const averageMood = recentMoods.length
+    ? (recentMoods.reduce((sum, log) => sum + log.mood_score, 0) / recentMoods.length).toFixed(1)
+    : null;
+
+  return (
+    <div className="min-h-screen px-4 py-6 md:px-8 md:py-8">
+      <div className="max-w-6xl mx-auto space-y-8">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="relative">
+          <div className="bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600 rounded-3xl p-8 md:p-12 text-white shadow-2xl overflow-hidden">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-32 -mt-32" />
+            <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/10 rounded-full blur-3xl -ml-24 -mb-24" />
+            <div className="relative z-10">
+              <div className="flex items-center gap-2 mb-4">
+                <Sparkles className="w-6 h-6" />
+                <span className="text-white/90 font-medium">Welcome back</span>
+              </div>
+              <h1 className="text-3xl md:text-4xl font-bold mb-2">
+                {greeting}, {user?.full_name?.split(" ")[0] || "Friend"}
+              </h1>
+              <p className="text-white/90 text-lg max-w-2xl">
+                Take a moment for yourself today. Your mental wellness matters.
+              </p>
+            </div>
+          </div>
+        </motion.div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <StatCard title="Chat Sessions" value={recentSessions.length} icon={MessageCircle} color="indigo" delay={0.1} />
+          <StatCard title="Journal Entries" value={journalEntries.length} icon={BookOpen} color="purple" delay={0.2} />
+          <StatCard
+            title="Average Mood"
+            value={averageMood ? `${averageMood}/5` : "—"}
+            icon={Heart}
+            color="pink"
+            delay={0.3}
+          />
+        </div>
+
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <Brain className="w-6 h-6 text-indigo-600" />
+            Quick Actions
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {quickActions.map((action, index) => (
+              <motion.div
+                key={action.title}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 * index }}
+              >
+                <Link to={createPageUrl(action.page)}>
+                  <Card className="bg-white/80 backdrop-blur-sm border-gray-100 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 cursor-pointer group">
+                    <CardContent className="p-6">
+                      <div className="flex items-center gap-4">
+                        <div
+                          className={`w-16 h-16 bg-gradient-to-br ${action.gradient} rounded-2xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300`}
+                        >
+                          <action.icon className="w-8 h-8 text-white" strokeWidth={2} />
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="text-lg font-bold text-gray-900 mb-1">{action.title}</h3>
+                          <p className="text-sm text-gray-600">{action.description}</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+
+        {recentSessions.length > 0 && (
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">Recent Sessions</h2>
+            <div className="space-y-3">
+              {recentSessions.map((session, index) => (
+                <motion.div
+                  key={session.id}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.1 * index }}
+                >
+                  <Card className="bg-white/80 backdrop-blur-sm border-gray-100 shadow-md hover:shadow-lg transition-shadow duration-300">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <h3 className="font-semibold text-gray-900">{session.title}</h3>
+                          <p className="text-sm text-gray-500">
+                            {format(new Date(session.created_date), "MMM d, yyyy 'at' h:mm a")}
+                          </p>
+                        </div>
+                        {session.mood_after && (
+                          <div className="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm font-medium">
+                            {session.mood_after.replace("_", " ")}
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ title, value, icon: Icon, color, delay }: any) {
+  return (
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay }}>
+      <Card className={`bg-white/80 backdrop-blur-sm border-${color}-100 shadow-lg`}>
+        <CardContent className="p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600 mb-1">{title}</p>
+              <p className={`text-3xl font-bold text-${color}-600`}>{value}</p>
+            </div>
+            <div className={`w-12 h-12 bg-${color}-100 rounded-2xl flex items-center justify-center`}>
+              <Icon className={`w-6 h-6 text-${color}-600`} />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}

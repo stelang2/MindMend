@@ -1,0 +1,241 @@
+import React, { useState, useEffect, useRef } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Send, Loader2, Plus, Heart } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import ChatMessage from "../components/chat/ChatMessage";
+import MoodSelector from "../components/chat/MoodSelector";
+
+export default function ChatPage() {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [sessionTitle, setSessionTitle] = useState("");
+  const [moodBefore, setMoodBefore] = useState(null);
+  const [showMoodSelector, setShowMoodSelector] = useState(true);
+  const messagesEndRef = useRef(null);
+  const queryClient = useQueryClient();
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const saveChatSessionMutation = useMutation({
+    mutationFn: async (data) => {
+      // Replace with your preferred API or backend call
+      console.log("Saving chat session:", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["recentSessions"] });
+    },
+  });
+
+  const handleMoodSelect = (mood) => {
+    setMoodBefore(mood);
+    setShowMoodSelector(false);
+
+    const welcomeMessage = {
+      role: "assistant",
+      content:
+        "Hello! I'm here to support you using evidence-based CBT techniques. This is a safe space for you to share your thoughts and feelings. What's on your mind today?",
+      timestamp: new Date().toISOString(),
+    };
+    setMessages([welcomeMessage]);
+  };
+
+  const handleSend = async () => {
+    if (!input.trim() || isLoading) return;
+
+    const userMessage = {
+      role: "user",
+      content: input.trim(),
+      timestamp: new Date().toISOString(),
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    setInput("");
+    setIsLoading(true);
+
+    try {
+      const conversationHistory = messages
+        .slice(-6)
+        .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
+        .join("\n");
+
+      const cbtPrompt = `You are a compassionate and professional AI therapist trained in Cognitive Behavioral Therapy (CBT).
+
+Your approach:
+- Use evidence-based CBT techniques to help users identify and challenge negative thought patterns
+- Ask thoughtful, open-ended questions using the Socratic method
+- Help identify cognitive distortions (catastrophizing, all-or-nothing thinking, overgeneralization, etc.)
+- Provide practical coping strategies and behavioral suggestions
+- Be warm, empathetic, validating, and non-judgmental
+- Keep responses concise (2-3 paragraphs maximum) and actionable
+- End with a thoughtful question to continue the therapeutic dialogue
+- If user expresses thoughts of self-harm or crisis, immediately encourage contacting emergency services or crisis hotline
+
+Previous conversation:
+${conversationHistory}
+
+User's latest message: ${userMessage.content}
+
+Respond as the CBT therapist:`;
+
+      // Replace this with your preferred LLM call
+      const response = "This is a placeholder response from the AI therapist.";
+
+      const assistantMessage = {
+        role: "assistant",
+        content: response,
+        timestamp: new Date().toISOString(),
+      };
+
+      setMessages((prev) => [...prev, assistantMessage]);
+
+      if (!sessionTitle && messages.length <= 2) {
+        const title = `Session: ${userMessage.content
+          .slice(0, 30)
+          .trim()}...`;
+        setSessionTitle(title);
+      }
+    } catch (error) {
+      console.error("Error sending message:", error);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content:
+            "I apologize, but I'm having trouble connecting right now. Please try again in a moment. If this persists, please refresh the page.",
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEndSession = async () => {
+    if (messages.length <= 1) return;
+
+    const title =
+      sessionTitle || `Session on ${new Date().toLocaleDateString()}`;
+
+    saveChatSessionMutation.mutate({
+      title,
+      messages,
+      mood_before: moodBefore,
+      techniques_used: ["CBT"],
+    });
+
+    setMessages([]);
+    setSessionTitle("");
+    setMoodBefore(null);
+    setShowMoodSelector(true);
+  };
+
+  const handleKeyPress = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  if (showMoodSelector) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4 py-8">
+        <MoodSelector onSelect={handleMoodSelect} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-screen flex flex-col bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50">
+      <div className="bg-white/80 backdrop-blur-xl border-b border-purple-100 px-4 py-4 md:px-6">
+        <div className="max-w-4xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center">
+              <Heart className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-gray-900">
+                Therapy Session
+              </h1>
+              <p className="text-xs text-gray-500">
+                Safe space for your thoughts
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleEndSession}
+            disabled={messages.length <= 1}
+            className="bg-white"
+          >
+            <Plus className="w-4 h-4 mr-2 rotate-45" />
+            End Session
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 py-6 md:px-6">
+        <div className="max-w-4xl mx-auto space-y-4">
+          <AnimatePresence>
+            {messages.map((message, index) => (
+              <ChatMessage key={index} message={message} />
+            ))}
+          </AnimatePresence>
+
+          {isLoading && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex items-center gap-2 text-indigo-600"
+            >
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span className="text-sm">Thinking...</span>
+            </motion.div>
+          )}
+
+          <div ref={messagesEndRef} />
+        </div>
+      </div>
+
+      <div className="bg-white/80 backdrop-blur-xl border-t border-purple-100 px-4 py-4 md:px-6">
+        <div className="max-w-4xl mx-auto">
+          <div className="flex gap-2">
+            <Textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyPress={handleKeyPress}
+              placeholder="Share what's on your mind..."
+              className="min-h-[60px] resize-none bg-white border-gray-200"
+              disabled={isLoading}
+            />
+            <Button
+              onClick={handleSend}
+              disabled={!input.trim() || isLoading}
+              className="bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 px-6"
+              size="lg"
+            >
+              {isLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <Send className="w-5 h-5" />
+              )}
+            </Button>
+          </div>
+          <p className="text-xs text-gray-500 mt-2 text-center">
+            This AI provides support but is not a replacement for professional
+            help
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

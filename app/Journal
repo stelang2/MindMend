@@ -1,0 +1,159 @@
+import React, { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import JournalForm from "../components/journal/JournalForm";
+import JournalCard from "../components/journal/JournalCard";
+
+export default function JournalPage() {
+  const [showForm, setShowForm] = useState(false);
+  const [editingEntry, setEditingEntry] = useState(null);
+  const queryClient = useQueryClient();
+
+  const { data: entries = [], isLoading } = useQuery({
+    queryKey: ["journalEntries"],
+    queryFn: async () => {
+      // Replace with your data fetch
+      return [];
+    },
+  });
+
+  const createEntryMutation = useMutation({
+    mutationFn: async (data) => {
+      // Replace with your create logic
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["journalEntries"] });
+      queryClient.invalidateQueries({ queryKey: ["recentJournal"] });
+      setShowForm(false);
+      setEditingEntry(null);
+    },
+  });
+
+  const updateEntryMutation = useMutation({
+    mutationFn: async ({ id, data }) => {
+      // Replace with your update logic
+      return { id, ...data };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["journalEntries"] });
+      queryClient.invalidateQueries({ queryKey: ["recentJournal"] });
+      setShowForm(false);
+      setEditingEntry(null);
+    },
+  });
+
+  const deleteEntryMutation = useMutation({
+    mutationFn: async (id) => {
+      // Replace with your delete logic
+      return id;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["journalEntries"] });
+      queryClient.invalidateQueries({ queryKey: ["recentJournal"] });
+    },
+  });
+
+  const handleSubmit = (data) => {
+    if (editingEntry) {
+      updateEntryMutation.mutate({ id: editingEntry.id, data });
+    } else {
+      createEntryMutation.mutate(data);
+    }
+  };
+
+  const handleEdit = (entry) => {
+    setEditingEntry(entry);
+    setShowForm(true);
+  };
+
+  const handleDelete = (id) => {
+    if (confirm("Are you sure you want to delete this entry?")) {
+      deleteEntryMutation.mutate(id);
+    }
+  };
+
+  return (
+    <div className="min-h-screen px-4 py-6 md:px-8 md:py-8">
+      <div className="max-w-4xl mx-auto">
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+              My Journal
+            </h1>
+            <p className="text-gray-600 mt-2">A safe space for your thoughts</p>
+          </div>
+          <Button
+            onClick={() => {
+              setEditingEntry(null);
+              setShowForm(true);
+            }}
+            className="bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700"
+            size="lg"
+          >
+            <Plus className="w-5 h-5 mr-2" />
+            New Entry
+          </Button>
+        </div>
+
+        <AnimatePresence>
+          {showForm && (
+            <JournalForm
+              entry={editingEntry}
+              onSubmit={handleSubmit}
+              onCancel={() => {
+                setShowForm(false);
+                setEditingEntry(null);
+              }}
+              isSubmitting={createEntryMutation.isPending || updateEntryMutation.isPending}
+            />
+          )}
+        </AnimatePresence>
+
+        <div className="space-y-4 mt-8">
+          {isLoading ? (
+            <div className="text-center py-12">
+              <div className="inline-block w-8 h-8 border-4 border-purple-500 border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : entries.length === 0 ? (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="text-center py-12"
+            >
+              <div className="w-24 h-24 bg-gradient-to-br from-purple-100 to-pink-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Plus className="w-12 h-12 text-purple-600" />
+              </div>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                Start Your Journey
+              </h3>
+              <p className="text-gray-600 mb-6">
+                Create your first journal entry to begin tracking your thoughts
+              </p>
+              <Button
+                onClick={() => setShowForm(true)}
+                className="bg-gradient-to-r from-purple-500 to-pink-600"
+              >
+                Write First Entry
+              </Button>
+            </motion.div>
+          ) : (
+            <AnimatePresence>
+              {entries.map((entry, index) => (
+                <JournalCard
+                  key={entry.id}
+                  entry={entry}
+                  index={index}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                />
+              ))}
+            </AnimatePresence>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
